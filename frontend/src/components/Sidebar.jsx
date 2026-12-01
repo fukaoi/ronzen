@@ -49,15 +49,28 @@ export default function Sidebar({
     }
   };
 
+  // The logo leads to the top page without a reload, so a run in progress keeps
+  // streaming. Modified clicks stay with the browser (open in a new tab etc.)
+  const goHome = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    onNewConversation();
+  };
+
   return (
-    <div className={`sidebar ${open ? '' : 'collapsed'}`} inert={!open}>
+    <div className={`sidebar${open ? '' : 'collapsed'}`} inert={!open}>
       <div className="sidebar-header">
         <div className="brand">
-          <Logo size={44} />
-          <div className="brand-text">
-            <h1>Ronzen</h1>
-            <span className="brand-sub">LLM Council</span>
-          </div>
+          <a className="brand-home" href="/" onClick={goHome}>
+            <Logo size={44} />
+            <div className="brand-text">
+              <h1>Ronzen</h1>
+              <span className="brand-sub">LLM Council</span>
+            </div>
+          </a>
           <button
             className="settings-btn"
             onClick={onShowSettings}
