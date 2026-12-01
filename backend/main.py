@@ -1176,6 +1176,31 @@ if FRONTEND_DIST.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
 
 
+# Where the running server says who it is, for `./ronzen stop` and `status`.
+# Written here and not by the script, because under `uv run` the script only
+# knows uv's PID, not this Python process's. Line format: "<pid> <host> <port>".
+PID_FILE = Path("data/ronzen.pid")
+
+
+def write_pid_file():
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(f"{os.getpid()} {HOST} {PORT}\n")
+
+
+def remove_pid_file():
+    """Remove the file only if it is still ours (a newer server may own it)."""
+    try:
+        if PID_FILE.read_text().split()[0] == str(os.getpid()):
+            PID_FILE.unlink()
+    except (OSError, IndexError):
+        pass
+
+
 if __name__ == "__main__":
+    import atexit
     import uvicorn
-    uvicorn.run(app, host=HOST, port=PORT)
+
+    write_pid_file()
+    atexit.register(remove_pid_file)
+    # Open SSE streams would otherwise hold a SIGTERM shutdown open forever.
+    uvicorn.run(app, host=HOST, port=PORT, timeout_graceful_shutdown=5)

@@ -1,0 +1,198 @@
+#!/bin/bash
+
+# Ronzen - control script
+#
+#   ./ronzen start     Build the frontend and start the server in the background
+#   ./ronzen run       Same, but in the foreground (Ctrl+C stops it)
+#   ./ronzen stop      Stop the server, wherever it was started from
+#   ./ronzen restart   stop, then start
+#   ./ronzen status    Say whether it is running and answering
+#   ./ronzen logs      Follow the background server's log
+#
+# The server writes data/ronzen.pid ("<pid> <host> <port>") when it starts and
+# removes it when it exits, so `stop` and `status` work from any shell or
+# agent session, not only from the one that started it.
+#
+# For working on the frontend with live reload, run the backend and
+# `npm --prefix frontend run dev` separately (see the README).
+
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+PID_FILE="data/ronzen.pid"
+LOG_FILE="data/ronzen.log"
+STOP_TIMEOUT=10
+START_TIMEOUT=30
+
+# Address used when no PID file says otherwise: the environment, then .env,
+# then the defaults in backend/config.py.
+env_value() {
+    local name="$1" default="$2" value="${!1:-}"
+    if [ -z "$value" ] && [ -f .env ]; then
+        value=$(sed -n "s/^[[:space:]]*$name[[:space:]]*=[[:space:]]*//p" .env \
+            | tail -n 1 | tr -d "\"'" | tr -d '[:space:]')
+    fi
+    echo "${value:-$default}"
+}
+
+PID=""
+HOST=$(env_value HOST 127.0.0.1)
+PORT=$(env_value PORT 8001)
+
+# True if the PID is alive and is a Ronzen server, not a recycled PID.
+is_ronzen() {
+    [ -n "$1" ] && ps -p "$1" -o args= 2>/dev/null | grep -q "backend\.main"
+}
+
+# Fill PID, HOST and PORT for the running server; fail if none is running.
+find_server() {
+    PID=""
+    if [ -f "$PID_FILE" ]; then
+        local pid host port
+        read -r pid host port < "$PID_FILE" || true
+        if is_ronzen "$pid"; then
+            PID="$pid"; HOST="${host:-$HOST}"; PORT="${port:-$PORT}"
+            return 0
+        fi
+        rm -f "$PID_FILE"  # left behind by a crash
+    fi
+    # No PID file: a server started some other way (e.g. `uv run python -m
+    # backend.main`) can still be found by the port it listens on.
+    local pid
+    for pid in $(port_pids "$PORT"); do
+        if is_ronzen "$pid"; then
+            PID="$pid"
+            return 0
+        fi
+    done
+    return 1
+}
+
+port_pids() {
+    if command -v lsof >/dev/null 2>&1; then
+        lsof -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true
+    elif command -v ss >/dev/null 2>&1; then
+        ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || true
+    fi
+}
+
+url() {
+    echo "http://$HOST:$PORT"
+}
+
+healthy() {
+    curl -fsS --max-time 2 "$(url)/api/health" >/dev/null 2>&1
+}
+
+build_frontend() {
+    echo "Building frontend..."
+    npm --prefix frontend run build
+    echo ""
+}
+
+refuse_if_running() {
+    if find_server; then
+        echo "Ronzen is already running (pid $PID, $(url))." >&2
+        echo "Use './ronzen restart' to restart it." >&2
+        exit 1
+    fi
+}
+
+cmd_run() {
+    refuse_if_running
+    build_frontend
+    echo "Starting Ronzen on $(url)"
+    case "$HOST" in
+        127.*|localhost|::1) echo "(bound to loopback: reachable from this machine only)" ;;
+    esac
+    echo ""
+    exec uv run python -m backend.main
+}
+
+cmd_start() {
+    refuse_if_running
+    build_frontend
+    mkdir -p data
+    echo "Starting Ronzen in the background on $(url)..."
+    # Its own session, so it survives the shell or agent that started it.
+    if command -v setsid >/dev/null 2>&1; then
+        setsid nohup uv run python -m backend.main >>"$LOG_FILE" 2>&1 < /dev/null &
+    else
+        nohup uv run python -m backend.main >>"$LOG_FILE" 2>&1 < /dev/null &
+    fi
+    local launcher=$! waited=0
+    until [ -f "$PID_FILE" ] && find_server && healthy; do
+        if ! kill -0 "$launcher" 2>/dev/null; then
+            echo "Ronzen exited during startup. Last lines of $LOG_FILE:" >&2
+            tail -n 20 "$LOG_FILE" >&2
+            exit 1
+        fi
+        if [ "$waited" -ge "$START_TIMEOUT" ]; then
+            echo "Ronzen did not answer within ${START_TIMEOUT}s. See $LOG_FILE." >&2
+            exit 1
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    echo "Ronzen is running (pid $PID, $(url))."
+    echo "Log: $LOG_FILE    Stop: ./ronzen stop"
+}
+
+cmd_stop() {
+    if ! find_server; then
+        echo "Ronzen is not running."
+        return 0
+    fi
+    echo "Stopping Ronzen (pid $PID)..."
+    kill -TERM "$PID" 2>/dev/null || true
+    local waited=0
+    while is_ronzen "$PID"; do
+        if [ "$waited" -ge "$STOP_TIMEOUT" ]; then
+            echo "Still running after ${STOP_TIMEOUT}s; killing it."
+            kill -KILL "$PID" 2>/dev/null || true
+            sleep 1
+            rm -f "$PID_FILE"
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    echo "Ronzen stopped."
+}
+
+cmd_status() {
+    if ! find_server; then
+        echo "Ronzen is not running."
+        exit 1
+    fi
+    if healthy; then
+        echo "Ronzen is running (pid $PID, $(url))."
+    else
+        echo "Ronzen process is alive (pid $PID) but $(url)/api/health does not answer."
+        exit 1
+    fi
+}
+
+cmd_logs() {
+    if [ ! -f "$LOG_FILE" ]; then
+        echo "No log yet ($LOG_FILE). The log is written by './ronzen start'." >&2
+        exit 1
+    fi
+    tail -n 50 -f "$LOG_FILE"
+}
+
+usage() {
+    sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+case "${1:-}" in
+    start)   cmd_start ;;
+    run)     cmd_run ;;
+    stop)    cmd_stop ;;
+    restart) cmd_stop; cmd_start ;;
+    status)  cmd_status ;;
+    logs)    cmd_logs ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

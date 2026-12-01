@@ -41,7 +41,7 @@ For a quick follow-up that does not need a full deliberation, switch the box to 
 - Goals and reports are rendered as Markdown. You can stop a mission, retry a failed step, or answer when the council is blocked and needs a decision.
 
 **Running it**
-- One start script that serves the built frontend from the backend on a single local port, bound to loopback.
+- One control script (`./ronzen start`, `stop`, `status`) that serves the built frontend from the backend on a single local port, bound to loopback. Any shell or agent session can stop a server another one started.
 - Per-client rate limit on council runs, because every run costs real money.
 - Provider icons next to model names.
 
@@ -82,10 +82,23 @@ Without these, the defaults in `backend/config.py` apply. The Chairman can be on
 ## Running
 
 ```bash
-./start.sh
+./ronzen start
 ```
 
-This builds the frontend and serves everything from http://127.0.0.1:8001, reachable from this machine only.
+This builds the frontend and serves everything from http://127.0.0.1:8001, reachable from this machine only. The server runs in the background, so the command returns once it answers.
+
+| Command | What it does |
+|---|---|
+| `./ronzen start` | Build the frontend and start the server in the background. The log goes to `data/ronzen.log`. |
+| `./ronzen run` | The same in the foreground, with the log in the terminal. Ctrl+C stops it. |
+| `./ronzen stop` | Stop the server. Works from any terminal or agent session, not only the one that started it. |
+| `./ronzen restart` | Stop, then start. |
+| `./ronzen status` | Say whether the server is running and answering. Exits non-zero if not. |
+| `./ronzen logs` | Follow the background server's log. |
+
+The server writes its PID, host and port to `data/ronzen.pid` while it runs; `stop` and `status` read it. A server started without the script (`uv run python -m backend.main`) is still found by its port. `stop` ends any council run or mission step in progress; interrupted mission steps can be retried after the next start.
+
+When a coding agent starts Ronzen for you, tell it to use `./ronzen start` and `./ronzen stop`.
 
 **Working on the frontend** (live reload)
 
@@ -116,7 +129,7 @@ npm --prefix frontend run dev
    ```
 
    For Claude Desktop, add the same command under `mcpServers` in `claude_desktop_config.json`.
-2. Keep the app running (`./start.sh`). If it is not on `http://127.0.0.1:8001`, set `COUNCIL_URL` for the MCP server.
+2. Keep the app running (`./ronzen start`). If it is not on `http://127.0.0.1:8001`, set `COUNCIL_URL` for the MCP server.
 3. Open **Missions**, enter the final goal and press **Start mission**. The council drafts the first task.
 4. Press **Claude Connect**. It copies a start prompt; paste it into Claude Code or Desktop in the project to work on.
 5. The agent loops `council_poll`, does the work, then calls `council_report`. Every deliberation is saved as a normal conversation, so you can read it from the sidebar.
