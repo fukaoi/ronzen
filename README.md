@@ -15,6 +15,13 @@ A local web app that puts several LLMs on a council. Instead of asking one model
 
 ## How a question is answered
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/how-to-use-dark.png">
+    <img src="docs/how-to-use-light.png" alt="Three AI members (Qwen, GPT and Gemini) discuss a question among themselves and send their proposals to the Chairman (Claude), which returns one approved answer." width="800">
+  </picture>
+</p>
+
 1. **Stage 1: First opinions.** Every council model gets your question separately. Their answers are shown in tabs so you can read them one by one.
 2. **Stage 2: Peer review.** Each model sees the other models' answers, anonymized as "Response A, B, C...", and ranks them. A model never ranks its own answer. The app shows each model's raw evaluation, the ranking it parsed from it, and an aggregate ranking by average position.
 3. **Stage 3: Final answer.** The Chairman reads all answers and rankings and writes one answer.
