@@ -77,7 +77,7 @@ export const en = {
     'Another conversation is still consulting the council. It keeps running - you can watch it from the sidebar.',
   'chat.removeAttachment': 'Remove attachment',
   'chat.attachHint':
-    'Attach images or text files (you can also drop or paste them)',
+    'Attach images, text files or PDFs (you can also drop or paste them)',
   'chat.askCouncil': 'Ask your question...',
   'chat.askChairman': 'Ask the Chairman directly...',
   'chat.sendHint': 'Enter for a new line, Ctrl/Cmd+Enter to send',
@@ -255,7 +255,7 @@ export const ja = {
     '別の会話が評議中です。処理は続いています。サイドバーから様子を見られます。',
   'chat.removeAttachment': '添付を外す',
   'chat.attachHint':
-    '画像やテキストファイルを添付します（ドラッグ＆ドロップや貼り付けもできます）',
+    '画像、テキストファイル、PDFを添付します（ドラッグ＆ドロップや貼り付けもできます）',
   'chat.askCouncil': '質問を入力...',
   'chat.askChairman': 'チェアマンに直接質問...',
   'chat.sendHint': 'Enterで改行、Ctrl/Cmd+Enterで送信',
@@ -424,7 +424,7 @@ export const zh = {
   'chat.busyElsewhere':
     '另一个对话仍在评议中，它会继续运行。你可以在侧边栏查看进度。',
   'chat.removeAttachment': '移除附件',
-  'chat.attachHint': '添加图片或文本文件（也可以拖放或粘贴）',
+  'chat.attachHint': '添加图片、文本文件或 PDF（也可以拖放或粘贴）',
   'chat.askCouncil': '输入你的问题...',
   'chat.askChairman': '直接向主席提问...',
   'chat.sendHint': '按 Enter 换行，按 Ctrl/Cmd+Enter 发送',
@@ -593,7 +593,7 @@ export const es = {
     'Otra conversación sigue consultando al consejo. Continúa en marcha: puedes verla en la barra lateral.',
   'chat.removeAttachment': 'Quitar el adjunto',
   'chat.attachHint':
-    'Adjunta imágenes o archivos de texto (también puedes arrastrarlos o pegarlos)',
+    'Adjunta imágenes, archivos de texto o PDF (también puedes arrastrarlos o pegarlos)',
   'chat.askCouncil': 'Escribe tu pregunta...',
   'chat.askChairman': 'Pregunta directamente al presidente...',
   'chat.sendHint': 'Intro para nueva línea, Ctrl/Cmd+Intro para enviar',

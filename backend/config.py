@@ -33,6 +33,10 @@ UPLOAD_DIR = "data/uploads"
 # Maximum size of a single uploaded image (bytes)
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
+# Maximum size of a single uploaded PDF (bytes). Only its extracted text is
+# kept, and that text is held to the text file limits below.
+MAX_PDF_BYTES = 20 * 1024 * 1024
+
 # Maximum size of a single uploaded text file (bytes).
 # Text attachments are inlined into the prompt, and every council run sends
 # that prompt to each council model twice plus the chairman, so the file's

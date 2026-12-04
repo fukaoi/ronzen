@@ -634,7 +634,7 @@ export default function ChatInterface({
         <div className="input-row">
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,text/*,.md,.markdown,.txt,.csv,.tsv,.json,.jsonl,.yaml,.yml,.toml,.ini,.cfg,.conf,.log,.xml,.html,.css,.scss,.py,.js,.jsx,.ts,.tsx,.sh,.bash,.zsh,.rb,.go,.rs,.java,.kt,.c,.h,.cpp,.hpp,.cs,.php,.swift,.sql,.r,.lua,.pl,.pine,.diff,.patch,.ipynb"
+            accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf,text/*,.md,.markdown,.txt,.csv,.tsv,.json,.jsonl,.yaml,.yml,.toml,.ini,.cfg,.conf,.log,.xml,.html,.css,.scss,.py,.js,.jsx,.ts,.tsx,.sh,.bash,.zsh,.rb,.go,.rs,.java,.kt,.c,.h,.cpp,.hpp,.cs,.php,.swift,.sql,.r,.lua,.pl,.pine,.diff,.patch,.ipynb"
             multiple
             ref={fileInputRef}
             onChange={handleFileChange}

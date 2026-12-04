@@ -432,13 +432,17 @@ async def upload_files(request: UploadRequest):
     """
     Store attachments and return the handles to reference them by.
 
-    Images are kept as images; anything else has to be readable as UTF-8 text,
+    Images are kept as images and PDFs are reduced to their text; anything else
+    has to be readable as UTF-8 text,
     because text attachments reach the models inlined in the prompt.
     """
     uploaded = []
     for item in request.files:
         try:
-            saved = storage.save_upload_from_data_url(item.data_url, item.name)
+            # PDF extraction blocks, so keep it off the event loop
+            saved = await asyncio.to_thread(
+                storage.save_upload_from_data_url, item.data_url, item.name
+            )
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         uploaded.append({

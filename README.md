@@ -34,7 +34,7 @@ For a quick follow-up that does not need a full deliberation, switch the box to 
 - Three-stage council with a live progress indicator per stage. A run keeps going on the server if you close or reload the page, and the page picks it back up.
 - **Chairman only** mode for quick follow-ups. Its answers join the conversation history like any other.
 - **Council Rules**: standing instructions (for example "keep answers short") that every model receives with every question. Edit them from the sidebar; they apply from the next question.
-- Attach **images and text files** by button, drag and drop, or paste. Text files are inlined into the prompt.
+- Attach **images, text files and PDFs** by button, drag and drop, or paste. Text files are inlined into the prompt. PDFs are converted to text with `pdftotext` (package `poppler-utils`); images inside them are dropped, and scanned PDFs are refused.
 - Copy the final answer as Markdown or plain text.
 
 **Conversations**

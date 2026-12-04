@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+import subprocess
 import uuid
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
@@ -12,6 +13,7 @@ from .config import (
     DATA_DIR,
     UPLOAD_DIR,
     MAX_IMAGE_BYTES,
+    MAX_PDF_BYTES,
     MAX_TEXT_BYTES,
 )
 
@@ -388,8 +390,9 @@ def save_upload_from_data_url(data_url: str, name: str = "") -> Dict[str, Any]:
     """
     Decode a base64 data URL and store it, as an image or as a text file.
 
-    Images go to the model as image parts; everything else is treated as text
-    and gets inlined into the prompt, so it has to decode as UTF-8.
+    Images go to the model as image parts. A PDF is reduced to its text.
+    Everything else is treated as text and gets inlined into the prompt, so it
+    has to decode as UTF-8.
 
     Args:
         data_url: A "data:<type>;base64,..." URL
@@ -400,7 +403,7 @@ def save_upload_from_data_url(data_url: str, name: str = "") -> Dict[str, Any]:
         and 'size'
 
     Raises:
-        ValueError: If the data is malformed, too large, or not readable text
+        ValueError: If the data is malformed, too large, or holds no readable text
     """
     mime_type, payload = decode_data_url(data_url)
 
@@ -412,6 +415,10 @@ def save_upload_from_data_url(data_url: str, name: str = "") -> Dict[str, Any]:
             f"Unsupported image type: {mime_type}. "
             f"Allowed: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}"
         )
+
+    # Judged by content: the browser's type and the file name can both be wrong
+    if payload.startswith(b"%PDF-"):
+        return _save_pdf(payload, name)
 
     return _save_text(payload, name)
 
@@ -438,6 +445,49 @@ def _save_image(payload: bytes, mime_type: str) -> Dict[str, Any]:
     }
 
 
+def _save_pdf(payload: bytes, name: str) -> Dict[str, Any]:
+    """
+    Store the text of a PDF as a text attachment, named "<name>.pdf.txt".
+
+    Extraction uses poppler's pdftotext. Images and layout are lost, and a
+    scanned PDF with no text layer is refused.
+    """
+    label = name or "PDF"
+    if len(payload) > MAX_PDF_BYTES:
+        raise ValueError(
+            f"{label} is too large "
+            f"({len(payload)} bytes, maximum is {MAX_PDF_BYTES} bytes)"
+        )
+
+    try:
+        result = subprocess.run(
+            ["pdftotext", "-enc", "UTF-8", "-", "-"],
+            input=payload,
+            capture_output=True,
+            timeout=60,
+        )
+    except FileNotFoundError as e:
+        raise ValueError(
+            "Reading PDFs needs pdftotext (package poppler-utils) on the server"
+        ) from e
+    except subprocess.TimeoutExpired as e:
+        raise ValueError(f"{label} took too long to read") from e
+
+    if result.returncode != 0:
+        raise ValueError(
+            f"{label} could not be read (damaged or password protected)"
+        )
+
+    text = result.stdout.decode("utf-8", errors="replace").replace("\x00", "")
+    if not text.strip():
+        raise ValueError(
+            f"{label} contains no text (a scanned PDF needs OCR first)"
+        )
+
+    stem = os.path.splitext(safe_attachment_name(name))[0][:72] or "attachment"
+    return _save_text(text.encode("utf-8"), f"{stem}.pdf.txt")
+
+
 def _save_text(payload: bytes, name: str) -> Dict[str, Any]:
     """
     Store a text file, keeping its name so the model can be told what it is.
@@ -457,7 +507,7 @@ def _save_text(payload: bytes, name: str) -> Dict[str, Any]:
     except UnicodeDecodeError:
         raise ValueError(
             f"{name or 'File'} is not a UTF-8 text file. Images and text "
-            "files can be attached; PDF, Word and other binary formats cannot."
+            "files and PDFs can be attached; Word and other binary formats cannot."
         )
 
     if "\x00" in content:
